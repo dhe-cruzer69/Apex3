@@ -26,3 +26,13 @@ def test_ci_workflow_fails_closed_on_lint_and_test_errors() -> None:
         assert run_command.group(1) == expected_command
 
     assert "continue-on-error: true" not in workflow
+
+
+def test_benchmark_permission_reference_is_linear() -> None:
+    """The benchmark should compare set lookup against a real linear scan."""
+    bench_path = Path(__file__).resolve().parents[1] / "bench" / "bench_core.py"
+    bench = bench_path.read_text(encoding="utf-8")
+
+    assert "from x4.permissions import Permission" in bench
+    assert "_naive_permission_rules" in bench
+    assert "for rule_actor, rule_action, rule_resource" in bench

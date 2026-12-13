@@ -25,8 +25,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from x4.core.events import EventBus
-from x4.core.permissions import Permission
+from x4.events import EventBus
+from x4.permissions import Permission
 
 ITERATIONS = 20_000
 SAMPLES = 7
@@ -51,7 +51,13 @@ def time_call(fn, iterations: int, samples: int) -> float:
 # --- subject under test -------------------------------------------------
 
 def permission_check() -> None:
-    Permission.check("agent:planner", "read", "repo:x4-core").raise_if_denied()
+    decision = _permission.check("agent:planner", "read", "repo:x4-core")
+    if not decision.allowed:
+        raise PermissionError(decision.reason)
+
+
+_permission = Permission()
+_permission.grant("agent:planner", "read", "repo:x4-core")
 
 
 _bus = EventBus()
@@ -65,11 +71,22 @@ def event_dispatch() -> None:
 
 # --- naive references ---------------------------------------------------
 
+_naive_permission_rules = [
+    (f"agent:other-{i}", "read", f"repo:other-{i}") for i in range(200)
+]
+_naive_permission_rules.append(("agent:planner", "read", "repo:x4-core"))
+
+
 def naive_permission_check() -> None:
     actor, action, resource = "agent:planner", "read", "repo:x4-core"
-    decision = {"actor": actor, "action": action, "resource": resource, "allowed": True}
-    if not decision.get("allowed"):
-        raise PermissionError(decision)
+    for rule_actor, rule_action, rule_resource in _naive_permission_rules:
+        if (
+            rule_actor == actor
+            and rule_action == action
+            and rule_resource == resource
+        ):
+            return
+    raise PermissionError("Permission denied")
 
 
 _naive_handlers: list[tuple[str, object]] = [(kind, lambda payload: None) for kind in EVENT_KINDS]
