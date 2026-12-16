@@ -55,6 +55,7 @@ def test_benchmark_permission_match_is_unique_and_last() -> None:
 def test_naive_permission_check_visits_all_200_rules() -> None:
     """P2 regression: successful lookup must traverse all 200 rules."""
     module = _load_benchmark_module()
+    fn = module["naive_permission_check"]
 
     class CountingRules(list):
         def __init__(self, values):
@@ -67,7 +68,8 @@ def test_naive_permission_check_visits_all_200_rules() -> None:
                 yield item
 
     rules = CountingRules(module["_naive_permission_rules"])
-    module["_naive_permission_rules"] = rules
-    module["naive_permission_check"]()
+    # Bind through the function's own globals so the for-loop sees the wrapper.
+    fn.__globals__["_naive_permission_rules"] = rules
+    fn()
     assert len(rules) == 200
     assert rules.visited == 200
