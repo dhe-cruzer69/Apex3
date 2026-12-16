@@ -1,4 +1,5 @@
 import re
+import runpy
 from pathlib import Path
 
 
@@ -28,11 +29,45 @@ def test_ci_workflow_fails_closed_on_lint_and_test_errors() -> None:
     assert "continue-on-error: true" not in workflow
 
 
-def test_benchmark_permission_reference_is_linear() -> None:
-    """The benchmark should compare set lookup against a real linear scan."""
+def _load_benchmark_module() -> dict:
+    """Load benchmark definitions without running its CLI benchmark."""
     bench_path = Path(__file__).resolve().parents[1] / "bench" / "bench_core.py"
-    bench = bench_path.read_text(encoding="utf-8")
+    return runpy.run_path(str(bench_path))
 
-    assert "from x4.permissions import Permission" in bench
-    assert "_naive_permission_rules" in bench
-    assert "for rule_actor, rule_action, rule_resource" in bench
+
+def test_benchmark_permission_fixture_has_exactly_200_rules() -> None:
+    """P3 regression: fixture must contain exactly 200 rules."""
+    module = _load_benchmark_module()
+    rules = module["_naive_permission_rules"]
+    assert len(rules) == 200
+
+
+def test_benchmark_permission_match_is_unique_and_last() -> None:
+    """Matching rule must be unique and at the end (worst-case linear scan)."""
+    module = _load_benchmark_module()
+    rules = module["_naive_permission_rules"]
+    matching_rule = ("agent:planner", "read", "repo:x4-core")
+    assert rules[-1] == matching_rule
+    assert rules.count(matching_rule) == 1
+    assert all(rule != matching_rule for rule in rules[:-1])
+
+
+def test_naive_permission_check_visits_all_200_rules() -> None:
+    """P2 regression: successful lookup must traverse all 200 rules."""
+    module = _load_benchmark_module()
+
+    class CountingRules(list):
+        def __init__(self, values):
+            super().__init__(values)
+            self.visited = 0
+
+        def __iter__(self):
+            for item in super().__iter__():
+                self.visited += 1
+                yield item
+
+    rules = CountingRules(module["_naive_permission_rules"])
+    module["_naive_permission_rules"] = rules
+    module["naive_permission_check"]()
+    assert len(rules) == 200
+    assert rules.visited == 200
