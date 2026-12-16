@@ -71,10 +71,15 @@ def event_dispatch() -> None:
 
 # --- naive references ---------------------------------------------------
 
+# Exactly 200 rules total: 199 distractors + 1 matching rule at the end.
+# The matching rule is last so the scan measures worst-case linear behaviour.
 _naive_permission_rules = [
-    (f"agent:other-{i}", "read", f"repo:other-{i}") for i in range(200)
+    (f"agent:other-{i}", "read", f"repo:other-{i}") for i in range(199)
 ]
 _naive_permission_rules.append(("agent:planner", "read", "repo:x4-core"))
+assert len(_naive_permission_rules) == 200, (
+    f"naive permission fixture must contain exactly 200 rules, got {len(_naive_permission_rules)}"
+)
 
 
 def naive_permission_check() -> None:
