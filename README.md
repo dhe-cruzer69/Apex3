@@ -1,4 +1,4 @@
-# x4-core
+# Apex3
 
 **Core runtime and shared infrastructure for the X4 open-source ecosystem.**
 
